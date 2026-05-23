@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WORLD DOMINATION — Grand Strategy v2</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root {
+  --gold: #c9a84c; --gold-light: #f0d080; --blood: #8b1a1a; --blood-light: #c0392b;
+  --dark: #080810; --dark2: #0f0f1a; --dark3: #161625;
+  --panel: rgba(8,8,18,0.94); --border: rgba(201,168,76,0.3);
+  --text: #d4c89a; --text-dim: #7a6a4a; --green: #27ae60; --blue: #2980b9;
+  --teal:#1abc9c; --purple:#8e44ad;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--dark);color:var(--text);font-family:'Cinzel',serif;overflow:hidden;height:100vh;width:100vw}
+#map{position:absolute;inset:0;z-index:1}
+.leaflet-tile{filter:saturate(1.1) brightness(0.9) contrast(1.05)!important}
+
+/* ── OVERLAYS ── */
+.overlay{position:absolute;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,rgba(8,8,20,.9) 0%,rgba(4,4,12,.98) 100%)}
+
+/* ── TITLE SCREEN ── */
+#title-screen{flex-direction:column;gap:0}
+.game-title{font-family:'Cinzel Decorative',serif;font-size:clamp(26px,4.5vw,52px);font-weight:900;background:linear-gradient(135deg,#8b6914 0%,#c9a84c 30%,#f0d080 50%,#c9a84c 70%,#8b6914 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:4px;text-align:center}
+.game-subtitle{font-family:'Share Tech Mono',monospace;color:var(--text-dim);font-size:11px;letter-spacing:8px;text-transform:uppercase;text-align:center;margin-top:6px}
+
+/* ── SETUP PANEL ── */
+.setup-panel{background:var(--panel);border:1px solid var(--border);border-radius:3px;padding:20px;width:min(800px,94vw);margin-top:20px;box-shadow:0 0 80px rgba(201,168,76,.07)}
+.setup-panel h3{font-size:10px;letter-spacing:4px;color:var(--gold);text-transform:uppercase;margin-bottom:12px;font-weight:400}
+.setup-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:560px){.setup-grid{grid-template-columns:1fr}}
+
+/* map selector */
+.map-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-bottom:12px}
+.map-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:3px;padding:8px;cursor:pointer;transition:all .15s;text-align:center}
+.map-card:hover,.map-card.selected{background:rgba(201,168,76,.12);border-color:var(--gold);color:var(--gold-light)}
+.map-card .mc-icon{font-size:22px;display:block;margin-bottom:4px}
+.map-card .mc-name{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--text-dim)}
+.map-card.selected .mc-name{color:var(--gold)}
+
+/* country search */
+#country-search{width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:2px;padding:9px 12px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:13px;outline:none;margin-bottom:10px}
+#country-search:focus{border-color:var(--gold)}
+#country-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px;max-height:200px;overflow-y:auto;padding-right:4px}
+.c-btn{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:2px;padding:7px 9px;color:var(--text);font-family:'Cinzel',serif;font-size:10px;cursor:pointer;text-align:left;transition:all .12s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c-btn:hover{background:rgba(201,168,76,.1);border-color:var(--gold);color:var(--gold-light)}
+.c-btn.selected{background:rgba(201,168,76,.18);border-color:var(--gold);color:var(--gold-light)}
+
+/* difficulty */
+.diff-btns{display:flex;gap:6px;flex-wrap:wrap}
+.diff-btn{flex:1;min-width:70px;padding:9px 6px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:2px;color:var(--text-dim);font-family:'Share Tech Mono',monospace;font-size:10px;cursor:pointer;transition:all .15s;text-align:center;letter-spacing:1px}
+.diff-btn:hover{border-color:var(--gold);color:var(--gold)}
+.diff-btn.sel-easy{background:rgba(39,174,96,.15);border-color:#27ae60;color:#27ae60}
+.diff-btn.sel-medium{background:rgba(241,196,15,.12);border-color:#f1c40f;color:#f1c40f}
+.diff-btn.sel-hard{background:rgba(231,76,60,.12);border-color:#e74c3c;color:#e74c3c}
+.diff-btn.sel-impossible{background:rgba(142,68,173,.15);border-color:#8e44ad;color:#c39bd3}
+
+/* ratio slider */
+.ratio-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+.ratio-row label{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);letter-spacing:2px;white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--gold)}
+.ratio-val{font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--gold-light);min-width:36px;text-align:right}
+
+#start-btn{width:100%;margin-top:16px;padding:13px;background:linear-gradient(135deg,#6b4a0a,#c9a84c,#6b4a0a);border:none;border-radius:2px;color:var(--dark);font-family:'Cinzel Decorative',serif;font-size:14px;font-weight:700;letter-spacing:3px;cursor:pointer;transition:all .2s;opacity:.35;text-transform:uppercase}
+#start-btn.ready{opacity:1;box-shadow:0 4px 24px rgba(201,168,76,.3)}
+#start-btn.ready:hover{transform:translateY(-1px);box-shadow:0 6px 32px rgba(201,168,76,.4)}
+
+/* ── HUD TOP ── */
+#hud{position:absolute;top:0;left:0;right:0;z-index:50;display:none}
+#top-bar{display:flex;align-items:stretch;background:rgba(8,8,18,.95);border-bottom:1px solid var(--border)}
+.hud-seg{padding:7px 14px;border-right:1px solid rgba(201,168,76,.12);display:flex;flex-direction:column;gap:1px;min-width:80px}
+.hud-seg:last-child{border:none}
+.hl{font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:3px;color:var(--text-dim);text-transform:uppercase}
+.hv{font-family:'Share Tech Mono',monospace;font-size:15px;font-weight:700;color:var(--gold-light)}
+.hv.red{color:#e74c3c}.hv.grn{color:#27ae60}.hv.blu{color:#3498db}.hv.ylw{color:#f1c40f}
+#nation-hud{font-family:'Cinzel',serif;font-size:13px;color:var(--gold);font-weight:600;max-width:160px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.spd-btns{display:flex;align-items:center;gap:4px;padding:7px 10px;background:rgba(8,8,18,.95);border-bottom:1px solid var(--border)}
+.sb{background:rgba(255,255,255,.05);border:1px solid var(--border);color:var(--text);font-family:'Share Tech Mono',monospace;font-size:10px;padding:3px 9px;cursor:pointer;border-radius:2px;transition:all .12s}
+.sb:hover,.sb.act{background:rgba(201,168,76,.15);color:var(--gold);border-color:var(--gold)}
+.diff-badge{padding:3px 8px;border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px}
+
+/* ── COUNTRY PANEL ── */
+#sel-panel{position:absolute;right:10px;top:58px;z-index:50;display:none;width:230px;background:var(--panel);border:1px solid var(--border);border-radius:3px;box-shadow:0 8px 32px rgba(0,0,0,.5);overflow:hidden}
+#sp-head{padding:11px 13px;background:rgba(201,168,76,.06);border-bottom:1px solid var(--border)}
+#sp-name{font-size:13px;font-weight:700;color:var(--gold-light)}
+#sp-owner{font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:2px;margin-top:2px;text-transform:uppercase}
+#sp-body{padding:11px 13px;display:flex;flex-direction:column;gap:8px}
+.srow{display:flex;justify-content:space-between;align-items:center}
+.sn{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:2px;text-transform:uppercase}
+.sv{font-family:'Share Tech Mono',monospace;font-size:12px;font-weight:700}
+.bar-w{height:3px;background:rgba(255,255,255,.05);border-radius:2px;margin-top:2px}
+.bar-f{height:3px;border-radius:2px;transition:width .4s}
+#sp-actions{padding:0 13px 13px;display:flex;flex-direction:column;gap:5px}
+.action-btn{width:100%;padding:8px;border:none;border-radius:2px;font-family:'Cinzel',serif;font-size:11px;font-weight:600;letter-spacing:2px;cursor:pointer;transition:all .15s;text-transform:uppercase}
+.attack-btn{background:linear-gradient(135deg,#6b1010,#c0392b,#6b1010);color:#fff}
+.attack-btn:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(192,57,43,.4)}
+.ally-btn{background:linear-gradient(135deg,#0a3d20,#27ae60,#0a3d20);color:#fff}
+.ally-btn:hover{box-shadow:0 4px 14px rgba(39,174,96,.3)}
+.allied-badge{text-align:center;padding:7px;background:rgba(39,174,96,.1);border:1px solid rgba(39,174,96,.3);border-radius:2px;font-family:'Share Tech Mono',monospace;font-size:9px;color:#27ae60;letter-spacing:2px}
+.warship-btn{background:linear-gradient(135deg,#0a2a4a,#2980b9,#0a2a4a);color:#fff}
+.warship-btn:hover{box-shadow:0 4px 14px rgba(41,128,185,.3)}
+
+/* ratio control in attack panel */
+.ratio-ctrl{padding:8px 13px;border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:rgba(255,255,255,.02)}
+.ratio-ctrl label{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--text-dim);letter-spacing:2px;display:block;margin-bottom:5px}
+.ratio-ctrl .rrow{display:flex;align-items:center;gap:8px}
+.ratio-ctrl input{flex:1;accent-color:var(--gold)}
+.ratio-ctrl .rval{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--gold-light);min-width:30px}
+
+/* ── BUILD TOOLBAR ── */
+#toolbar{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:50;display:none;background:rgba(8,8,18,.96);border:1px solid var(--border);border-radius:40px;padding:7px 14px;gap:5px;align-items:center;box-shadow:0 8px 32px rgba(0,0,0,.6)}
+.tb-label{font-family:'Share Tech Mono',monospace;font-size:8px;letter-spacing:3px;color:var(--text-dim);text-transform:uppercase;padding-right:8px;border-right:1px solid var(--border);margin-right:4px}
+.tb-btn{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:50%;width:50px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all .18s;position:relative;gap:1px}
+.tb-btn:hover{background:rgba(201,168,76,.12);border-color:var(--gold);transform:translateY(-3px)}
+.tb-btn.active{background:rgba(201,168,76,.2);border-color:var(--gold);box-shadow:0 0 14px rgba(201,168,76,.3)}
+.tb-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.b-ico{font-size:20px;line-height:1}
+.b-nm{font-family:'Share Tech Mono',monospace;font-size:6px;color:var(--text-dim);letter-spacing:.5px;text-transform:uppercase}
+.b-cost{position:absolute;top:-6px;right:-5px;background:var(--gold);color:var(--dark);font-family:'Share Tech Mono',monospace;font-size:7px;font-weight:700;padding:1px 4px;border-radius:8px;min-width:18px;text-align:center}
+.tb-btn[data-t="nuke"] .b-cost{background:#e74c3c;color:#fff}
+.tb-btn[data-t="warship"] .b-cost{background:#2980b9;color:#fff}
+.tb-btn[data-t="port"] .b-cost{background:#8e44ad;color:#fff}
+
+/* ── EVENT LOG ── */
+#log{position:absolute;left:10px;bottom:16px;z-index:50;width:270px;display:none;flex-direction:column-reverse;gap:3px;pointer-events:none}
+.le{background:rgba(8,8,18,.88);border-left:2px solid var(--border);padding:5px 9px;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--text-dim);border-radius:0 2px 2px 0;animation:lin .3s ease forwards;opacity:0}
+.le.atk{border-color:var(--blood-light);color:#e98}
+.le.cap{border-color:var(--gold);color:var(--gold-light)}
+.le.bld{border-color:var(--blue);color:#89c4e1}
+.le.ally{border-color:#27ae60;color:#7dcc9f}
+.le.nuke{border-color:#ff6600;color:#ffaa66}
+.le.ai{border-color:#8e44ad;color:#c39bd3}
+@keyframes lin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+
+/* ── NOTIFICATION ── */
+#notif{position:absolute;top:64px;left:50%;transform:translateX(-50%) translateY(-8px);z-index:150;background:var(--panel);border:1px solid var(--border);border-radius:2px;padding:9px 18px;font-family:'Cinzel',serif;font-size:12px;color:var(--gold-light);opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;letter-spacing:1px}
+#notif.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── TROOP ANIMATION OVERLAY ── */
+#anim-canvas{position:absolute;inset:0;z-index:30;pointer-events:none}
+
+/* ── NUKE PATH CANVAS ── */
+#nuke-canvas{position:absolute;inset:0;z-index:40;pointer-events:none}
+
+/* ── FLASH ── */
+#flash{position:absolute;inset:0;z-index:180;pointer-events:none;opacity:0;transition:opacity .08s;background:radial-gradient(ellipse at center,rgba(255,50,50,.35) 0%,transparent 70%)}
+#flash.on{opacity:1;transition:none}
+#nuke-flash{position:absolute;inset:0;z-index:195;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at center,rgba(255,200,50,.7) 0%,rgba(255,100,0,.4) 40%,transparent 70%)}
+#nuke-flash.on{opacity:1;transition:none}
+
+/* ── END SCREEN ── */
+#end-overlay{display:none;flex-direction:column;gap:20px;align-items:center;text-align:center}
+#end-overlay h2{font-family:'Cinzel Decorative',serif;font-size:42px;font-weight:900}
+#end-overlay h2.win{background:linear-gradient(135deg,#c9a84c,#f0d080,#c9a84c);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+#end-overlay h2.lose{color:#c0392b}
+#end-overlay p{font-family:'Share Tech Mono',monospace;font-size:12px;color:var(--text-dim);max-width:380px;line-height:1.7}
+.big-btn{padding:12px 36px;background:linear-gradient(135deg,#8b6914,#c9a84c,#8b6914);border:none;border-radius:2px;color:var(--dark);font-family:'Cinzel Decorative',serif;font-size:13px;font-weight:700;letter-spacing:3px;cursor:pointer;transition:all .2s}
+.big-btn:hover{transform:translateY(-2px);box-shadow:0 6px 24px rgba(201,168,76,.4)}
+
+/* ── TOOLTIP ── */
+#tip{position:absolute;z-index:90;background:var(--panel);border:1px solid var(--border);border-radius:2px;padding:7px 11px;font-family:'Share Tech Mono',monospace;font-size:10px;pointer-events:none;opacity:0;transition:opacity .12s;max-width:180px}
+#tip.vis{opacity:1}
+#tip .tn{font-size:12px;color:var(--gold-light);font-family:'Cinzel',serif;margin-bottom:4px}
+#tip .tr{display:flex;justify-content:space-between;gap:12px;color:var(--text-dim)}
+
+/* ── BUILD CURSOR ── */
+#bcursor{position:absolute;z-index:95;pointer-events:none;font-size:26px;transform:translate(-50%,-50%);filter:drop-shadow(0 0 8px rgba(201,168,76,.8));opacity:0;transition:opacity .12s}
+#bcursor.vis{opacity:1}
+
+/* scrollbar */
+::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.leaflet-control-zoom{border:1px solid var(--border)!important;background:var(--panel)!important}
+.leaflet-control-zoom a{color:var(--gold)!important;background:transparent!important}
+
+/* soldier sprites */
+.soldier-dot{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);z-index:35;box-shadow:0 0 4px currentColor}
+
+/* nuke marker */
+.nuke-sprite{font-size:18px;animation:spin 1s linear infinite;display:inline-block}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+/* alliance indicator on map */
+.ally-ring{border:2px solid #27ae60;border-radius:50%;position:absolute;pointer-events:none}
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div id="flash"></div>
+<div id="nuke-flash"></div>
+<canvas id="anim-canvas"></canvas>
+<canvas id="nuke-canvas"></canvas>
+<div id="bcursor">🏙️</div>
+<div id="tip"><div class="tn" id="tip-name"></div><div class="tr"><span>Troops</span><span id="tip-t"></span></div><div class="tr"><span>Economy</span><span id="tip-e"></span></div><div class="tr"><span>Owner</span><span id="tip-o"></span></div></div>
+<div id="notif"></div>
+
+<!-- TITLE / SETUP -->
+<div class="overlay" id="title-screen">
+  <div style="display:flex;flex-direction:column;align-items:center;width:min(820px,95vw)">
+    <div class="game-title">WORLD DOMINATION</div>
+    <div class="game-subtitle">Grand Strategy — Real Earth — OpenFront Inspired</div>
+
+    <div class="setup-panel" style="margin-top:18px">
+      <!-- MAP SELECTION -->
+      <h3>Select Theatre of War</h3>
+      <div class="map-grid" id="map-grid"></div>
+
+      <div class="setup-grid">
+        <!-- LEFT: NATION -->
+        <div>
+          <h3>Choose Your Nation</h3>
+          <input type="text" id="country-search" placeholder="Search…" autocomplete="off">
+          <div id="country-list"></div>
+        </div>
+
+        <!-- RIGHT: OPTIONS -->
+        <div>
+          <h3>Difficulty</h3>
+          <div class="diff-btns" id="diff-btns">
+            <button class="diff-btn sel-easy" data-d="easy" onclick="setDiff(this)">Easy</button>
+            <button class="diff-btn" data-d="medium" onclick="setDiff(this)">Medium</button>
+            <button class="diff-btn" data-d="hard" onclick="setDiff(this)">Hard</button>
+            <button class="diff-btn" data-d="impossible" onclick="setDiff(this)">Impossible</button>
+          </div>
+
+          <h3 style="margin-top:14px">Attack Ratio</h3>
+          <div class="ratio-row">
+            <label>TROOPS SENT</label>
+            <input type="range" id="ratio-slider" min="10" max="100" value="50" oninput="document.getElementById('ratio-disp').textContent=this.value+'%'">
+            <span class="ratio-val" id="ratio-disp">50%</span>
+          </div>
+
+          <h3 style="margin-top:14px">AI Nations</h3>
+          <div class="ratio-row">
+            <label>COUNT</label>
+            <input type="range" id="ai-count-slider" min="3" max="20" value="8" oninput="document.getElementById('ai-disp').textContent=this.value">
+            <span class="ratio-val" id="ai-disp">8</span>
+          </div>
+        </div>
+      </div>
+
+      <button id="start-btn" onclick="startGame()">Begin Campaign</button>
+    </div>
+  </div>
+</div>
+
+<!-- END SCREEN -->
+<div class="overlay" id="end-overlay" style="display:none">
+  <div id="end-screen" style="display:flex;flex-direction:column;align-items:center;gap:18px">
+    <h2 id="end-h"></h2>
+    <p id="end-p"></p>
+    <button class="big-btn" onclick="location.reload()">New Campaign</button>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="top-bar">
+    <div class="hud-seg" style="min-width:160px">
+      <div class="hl">Nation</div>
+      <div id="nation-hud">—</div>
+    </div>
+    <div class="hud-seg"><div class="hl">Territories</div><div class="hv" id="h-terr">1</div></div>
+    <div class="hud-seg"><div class="hl">Population</div><div class="hv ylw" id="h-pop">0</div></div>
+    <div class="hud-seg"><div class="hl">Troops</div><div class="hv red" id="h-troops">0</div></div>
+    <div class="hud-seg"><div class="hl">💰 Gold</div><div class="hv ylw" id="h-gold">0</div></div>
+    <div class="hud-seg"><div class="hl">Economy/s</div><div class="hv grn" id="h-econ">0</div></div>
+    <div class="hud-seg"><div class="hl">Mil.Power</div><div class="hv blu" id="h-power">0</div></div>
+    <div class="hud-seg"><div class="hl">Allies</div><div class="hv" id="h-allies" style="color:var(--teal)">0</div></div>
+    <div class="spd-btns" style="margin-left:auto">
+      <span class="hl" style="border:none;padding:0;margin-right:4px">SPD</span>
+      <button class="sb" onclick="setSpeed(1)" id="s1">1×</button>
+      <button class="sb act" onclick="setSpeed(2)" id="s2">2×</button>
+      <button class="sb" onclick="setSpeed(3)" id="s3">3×</button>
+      <button class="sb" onclick="setSpeed(0)" id="s0">⏸</button>
+    </div>
+  </div>
+</div>
+
+<!-- SELECTED COUNTRY PANEL -->
+<div id="sel-panel">
+  <div id="sp-head">
+    <div id="sp-name">—</div>
+    <div id="sp-owner">—</div>
+  </div>
+  <div class="ratio-ctrl">
+    <label>ATTACK RATIO — TROOPS SENT</label>
+    <div class="rrow">
+      <input type="range" id="atk-ratio" min="10" max="100" value="50" oninput="document.getElementById('atk-ratio-v').textContent=this.value+'%'">
+      <span class="rval" id="atk-ratio-v">50%</span>
+    </div>
+  </div>
+  <div id="sp-body">
+    <div>
+      <div class="srow"><span class="sn">Population</span><span class="sv ylw" id="sp-pop">0</span></div>
+    </div>
+    <div>
+      <div class="srow"><span class="sn">Troops</span><span class="sv red" id="sp-trp">0</span></div>
+      <div class="bar-w"><div class="bar-f" id="sp-trp-bar" style="background:#e74c3c;width:0%"></div></div>
+    </div>
+    <div>
+      <div class="srow"><span class="sn">Economy</span><span class="sv grn" id="sp-eco">0</span></div>
+      <div class="bar-w"><div class="bar-f" id="sp-eco-bar" style="background:#27ae60;width:0%"></div></div>
+    </div>
+    <div>
+      <div class="srow"><span class="sn">Mil.Power</span><span class="sv blu" id="sp-pow">0</span></div>
+      <div class="bar-w"><div class="bar-f" id="sp-pow-bar" style="background:#2980b9;width:0%"></div></div>
+    </div>
+    <div><div class="srow"><span class="sn">Buildings</span><span class="sv" style="color:var(--gold)" id="sp-bld">0</span></div></div>
+  </div>
+  <div id="sp-actions"></div>
+</div>
+
+<!-- BUILD TOOLBAR -->
+<div id="toolbar">
+  <span class="tb-label">Build</span>
+  <button class="tb-btn" data-t="city" onclick="setBuild('city')" title="City — +Population +Troop growth">
+    <span class="b-ico">🏙️</span><span class="b-nm">City</span><span class="b-cost">50</span>
+  </button>
+  <button class="tb-btn" data-t="factory" onclick="setBuild('factory')" title="Factory — +Economy income">
+    <span class="b-ico">🏭</span><span class="b-nm">Factory</span><span class="b-cost">80</span>
+  </button>
+  <button class="tb-btn" data-t="airport" onclick="setBuild('airport')" title="Airport — +Military power">
+    <span class="b-ico">✈️</span><span class="b-nm">Airport</span><span class="b-cost">120</span>
+  </button>
+  <button class="tb-btn" data-t="defense" onclick="setBuild('defense')" title="Air Defense — Reduces enemy attack">
+    <span class="b-ico">🛡️</span><span class="b-nm">Defense</span><span class="b-cost">100</span>
+  </button>
+  <button class="tb-btn" data-t="port" onclick="setBuild('port')" title="Port — Enables naval operations + income">
+    <span class="b-ico">⚓</span><span class="b-nm">Port</span><span class="b-cost">90</span>
+  </button>
+  <button class="tb-btn" data-t="warship" onclick="setBuild('warship')" title="Warship — Naval attack unit (place in water)">
+    <span class="b-ico">🚢</span><span class="b-nm">Warship</span><span class="b-cost">160</span>
+  </button>
+  <button class="tb-btn" data-t="nuke" onclick="setBuild('nuke')" title="Nuclear Launcher — Devastating strike (3 max)">
+    <span class="b-ico">☢️</span><span class="b-nm">Nuke</span><span class="b-cost">350</span>
+  </button>
+  <button class="tb-btn" data-t="cancel" onclick="clearBuild()" style="border-color:rgba(231,76,60,.3);background:rgba(231,76,60,.06)" title="Cancel build mode">
+    <span class="b-ico" style="font-size:16px">✕</span><span class="b-nm">Cancel</span>
+  </button>
+</div>
+
+<!-- LOG -->
+<div id="log"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+//  WORLD DOMINATION v2  —  OpenFront-inspired Grand Strategy
+// ═══════════════════════════════════════════════════════════════════════════════
+
+// ── CONFIG ────────────────────────────────────────────────────────────────────
+const MAPS = [
+  { id:'world',   label:'World',        icon:'🌍', zoom:2,  center:[20,0],    desc:'Full Earth' },
+  { id:'europe',  label:'Europe',       icon:'🏰', zoom:4,  center:[54,15],   desc:'European Theatre' },
+  { id:'asia',    label:'Asia',         icon:'🏯', zoom:3,  center:[35,95],   desc:'Asian Continent' },
+  { id:'americas',label:'Americas',     icon:'🌎', zoom:3,  center:[10,-80],  desc:'North & South America' },
+  { id:'africa',  label:'Africa',       icon:'🌍', zoom:3,  center:[0,20],    desc:'African Continent' },
+  { id:'mena',    label:'Middle East',  icon:'🕌', zoom:4,  center:[25,45],   desc:'MENA Region' },
+  { id:'oceania', label:'Oceania',      icon:'🏝️', zoom:3,  center:[-25,135], desc:'Pacific Region' },
+];
+
+const REGION_COUNTRIES = {
+  europe:   ['Germany','France','United Kingdom','Italy','Spain','Poland','Romania','Netherlands','Belgium','Greece','Czech Republic','Portugal','Sweden','Hungary','Austria','Switzerland','Serbia','Bulgaria','Denmark','Finland','Slovakia','Norway','Croatia','Bosnia and Herzegovina','Albania','Lithuania','Slovenia','Latvia','Estonia','North Macedonia','Luxembourg','Malta','Kosovo','Montenegro','Ireland','Moldova','Ukraine','Belarus','Russia'],
+  asia:     ['China','India','Japan','South Korea','Indonesia','Pakistan','Bangladesh','Vietnam','Thailand','Myanmar','Malaysia','Philippines','North Korea','Sri Lanka','Nepal','Cambodia','Laos','Singapore','Mongolia','Taiwan','Afghanistan','Uzbekistan','Kazakhstan','Kyrgyzstan','Tajikistan','Turkmenistan','Azerbaijan','Armenia','Georgia'],
+  americas: ['United States','Canada','Brazil','Mexico','Colombia','Argentina','Peru','Venezuela','Chile','Ecuador','Bolivia','Paraguay','Uruguay','Cuba','Guatemala','Honduras','El Salvador','Nicaragua','Costa Rica','Panama','Dominican Republic','Haiti','Jamaica','Puerto Rico'],
+  africa:   ['Nigeria','Ethiopia','Egypt','Democratic Republic of the Congo','Tanzania','Kenya','South Africa','Uganda','Algeria','Sudan','Morocco','Angola','Mozambique','Ghana','Madagascar','Cameroon','Côte d\'Ivoire','Niger','Burkina Faso','Mali','Malawi','Zambia','Senegal','Chad','Somalia','Zimbabwe','Guinea','Rwanda','Benin','Burundi','Tunisia','Bolivia','Libya'],
+  mena:     ['Saudi Arabia','Iran','Turkey','Iraq','Syria','Yemen','Jordan','UAE','Israel','Lebanon','Kuwait','Qatar','Oman','Bahrain','Palestine'],
+  oceania:  ['Australia','New Zealand','Papua New Guinea','Fiji','Solomon Islands','Vanuatu','Samoa','Kiribati','Micronesia','Tonga'],
+};
+
+const BUILD_COST = { city:50, factory:80, airport:120, defense:100, port:90, warship:160, nuke:350 };
+const BUILD_ICONS = { city:'🏙️', factory:'🏭', airport:'✈️', defense:'🛡️', port:'⚓', warship:'🚢', nuke:'☢️' };
+
+const DIFF_CONFIG = {
+  easy:       { aiAggression:0.2, aiGrowthMult:0.7,  aiAttackThresh:0.6, label:'EASY',       color:'#27ae60' },
+  medium:     { aiAggression:0.4, aiGrowthMult:1.0,  aiAttackThresh:0.75,label:'MEDIUM',     color:'#f1c40f' },
+  hard:       { aiAggression:0.65,aiGrowthMult:1.3,  aiAttackThresh:0.9, label:'HARD',       color:'#e74c3c' },
+  impossible: { aiAggression:0.9, aiGrowthMult:1.8,  aiAttackThresh:1.1, label:'IMPOSSIBLE', color:'#8e44ad' },
+};
+
+// Player colors palette (OpenFront-inspired distinct colors)
+const NATION_COLORS = [
+  '#e74c3c','#e67e22','#f1c40f','#2ecc71','#1abc9c','#3498db','#9b59b6','#e91e63',
+  '#ff5722','#00bcd4','#4caf50','#ff9800','#673ab7','#2196f3','#8bc34a','#ff4081',
+  '#00897b','#d81b60','#1565c0','#558b2f','#6d4c41','#546e7a','#ef6c00','#5e35b1'
+];
+
+// Player's territory color — a nice vibrant green
+const PLAYER_COLOR = '#27ae60';
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let map, geoLayer;
+let countries = {};         // name → CountryState
+let playerName = null;
+let selectedMap = 'world';
+let difficulty = 'easy';
+let diffCfg = DIFF_CONFIG.easy;
+let selCountry = null;
+let buildMode = null;
+let buildings = [];
+let soldiers = [];          // animated soldier groups
+let nukeAnimations = [];
+let gameSpeed = 2;
+let playerGold = 500;
+let playerNukes = 0;
+let allies = new Set();     // names of allied AI nations
+let logItems = [];
+let aiEmpires = {};         // AI empire ID → { color, name, territories[] }
+let aiNationColors = {};    // country name → color
+let activeAttacks = [];     // { from, to, troops, progress, dots[] }
+let geoData = null;
+
+// ── SETUP UI ──────────────────────────────────────────────────────────────────
+function buildMapGrid() {
+  const g = document.getElementById('map-grid');
+  MAPS.forEach(m => {
+    const c = document.createElement('div');
+    c.className = 'map-card' + (m.id === 'world' ? ' selected' : '');
+    c.innerHTML = `<span class="mc-icon">${m.icon}</span><span class="mc-name">${m.label}</span>`;
+    c.onclick = () => { document.querySelectorAll('.map-card').forEach(x=>x.classList.remove('selected')); c.classList.add('selected'); selectedMap = m.id; };
+    g.appendChild(c);
+  });
+}
+
+function setDiff(btn) {
+  document.querySelectorAll('.diff-btn').forEach(b => {
+    b.className = 'diff-btn';
+  });
+  const d = btn.dataset.d;
+  btn.className = `diff-btn sel-${d}`;
+  difficulty = d;
+  diffCfg = DIFF_CONFIG[d];
+}
+
+function populateCountryList(names) {
+  const list = document.getElementById('country-list');
+  list.innerHTML = '';
+  names.forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'c-btn'; b.textContent = n;
+    b.onclick = () => { document.querySelectorAll('.c-btn').forEach(x=>x.classList.remove('selected')); b.classList.add('selected'); playerName = n; document.getElementById('start-btn').classList.add('ready'); };
+    list.appendChild(b);
+  });
+  document.getElementById('country-search').addEventListener('input', function() {
+    const q = this.value.toLowerCase();
+    list.querySelectorAll('.c-btn').forEach(b => b.style.display = b.textContent.toLowerCase().includes(q) ? '' : 'none');
+  });
+}
+
+// ── MAP INIT ──────────────────────────────────────────────────────────────────
+function initMap() {
+  const cfg = MAPS.find(m=>m.id===selectedMap) || MAPS[0];
+  map = L.map('map', { center: cfg.center, zoom: cfg.zoom, minZoom:2, maxZoom:10, zoomControl:true, preferCanvas:true });
+
+  // High-quality tile layer
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    attribution:'© OpenStreetMap © CARTO', subdomains:'abcd', maxZoom:20
+  }).addTo(map);
+
+  resizeCanvases();
+  window.addEventListener('resize', resizeCanvases);
+  map.on('mousemove', onMapMouse);
+  map.on('click', onMapClick);
+  map.on('moveend', onMapMove);
+  map.on('zoomend', onMapMove);
+}
+
+function resizeCanvases() {
+  ['anim-canvas','nuke-canvas'].forEach(id => {
+    const c = document.getElementById(id);
+    c.width = window.innerWidth; c.height = window.innerHeight;
+  });
+}
+
+// ── LOAD GEOJSON ──────────────────────────────────────────────────────────────
+async function loadGeo() {
+  const urls = [
+    'https://raw.githubusercontent.com/datasets/geo-countries/master/data/countries.geojson',
+    'https://raw.githubusercontent.com/johan/world.geo.json/master/countries.geo.json'
+  ];
+  for (const url of urls) {
+    try {
+      const r = await fetch(url);
+      if (r.ok) { geoData = await r.json(); break; }
+    } catch(e) {}
+  }
+
+  // Extract country names
+  let names = [];
+  if (geoData) {
+    names = geoData.features.map(f => f.properties.ADMIN || f.properties.name || f.properties.NAME).filter(Boolean);
+  } else {
+    names = getAllCountryNames();
+  }
+  names = [...new Set(names)].sort();
+
+  // Filter by region if needed
+  const regionFilter = REGION_COUNTRIES[selectedMap];
+  if (regionFilter) names = names.filter(n => regionFilter.includes(n) || !regionFilter);
+
+  populateCountryList(names);
+}
+
+// ── START GAME ────────────────────────────────────────────────────────────────
+function startGame() {
+  if (!playerName) return;
+  document.getElementById('title-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  document.getElementById('toolbar').style.display = 'flex';
+  document.getElementById('log').style.display = 'flex';
+
+  const aiCount = parseInt(document.getElementById('ai-count-slider').value);
+
+  initCountries(aiCount);
+  renderGeoLayer();
+  setupAnimLoop();
+  startTimers();
+
+  document.getElementById('nation-hud').textContent = playerName;
+  addLog(`🌍 You lead ${playerName}. Conquer the world!`, 'cap');
+  notify('Campaign begins — expand your empire!');
+  updateHUD();
+}
+
+// ── COUNTRY STATE ─────────────────────────────────────────────────────────────
+function initCountries(aiCount) {
+  const names = geoData
+    ? geoData.features.map(f => f.properties.ADMIN || f.properties.name || '').filter(Boolean)
+    : getAllCountryNames();
+
+  const regionFilter = REGION_COUNTRIES[selectedMap];
+  let filtered = regionFilter ? names.filter(n => regionFilter.includes(n)) : names;
+  if (!filtered.includes(playerName)) filtered.push(playerName);
+
+  // Assign AI empires
+  const aiNames = filtered.filter(n => n !== playerName);
+  const selectedAI = shuffle(aiNames).slice(0, Math.min(aiCount, aiNames.length));
+  
+  // Give each AI empire a distinct color
+  let colorIdx = 0;
+  const empireColors = {};
+  selectedAI.forEach(n => {
+    empireColors[n] = NATION_COLORS[colorIdx++ % NATION_COLORS.length];
+    aiNationColors[n] = empireColors[n];
+  });
+
+  filtered.forEach((name, i) => {
+    const isPlayer = name === playerName;
+    const isAI = selectedAI.includes(name);
+    countries[name] = {
+      troops:    isPlayer ? 1000 : isAI ? rnd(400,1200) * diffCfg.aiGrowthMult : rnd(100,400),
+      economy:   isPlayer ? 500  : isAI ? rnd(200,600)  * diffCfg.aiGrowthMult : rnd(50,200),
+      milPower:  isPlayer ? 80   : isAI ? rnd(30,100)   : rnd(10,40),
+      population:isPlayer ? 5000 : rnd(500,5000),
+      defBonus:  0,
+      owner:     isPlayer ? 'player' : isAI ? 'ai' : 'neutral',
+      empireColor: isPlayer ? PLAYER_COLOR : (isAI ? empireColors[name] : '#2a2a45'),
+      nukes:     0,
+      ports:     0,
+      hasWarship:false,
+      layer:     null,
+      buildings: [],
+      _ecBonus:  0,
+      _trBonus:  0,
+    };
+  });
+}
+
+// ── GEO RENDER ────────────────────────────────────────────────────────────────
+function renderGeoLayer() {
+  if (geoLayer) { map.removeLayer(geoLayer); geoLayer = null; }
+  if (!geoData) return;
+
+  const regionFilter = REGION_COUNTRIES[selectedMap];
+
+  geoLayer = L.geoJSON(geoData, {
+    style: f => styleFor(getN(f)),
+    filter: f => {
+      const n = getN(f);
+      if (!regionFilter) return true;
+      return regionFilter.includes(n) || n === playerName;
+    },
+    onEachFeature: (f, layer) => {
+      const n = getN(f);
+      if (countries[n]) countries[n].layer = layer;
+      layer.on({ click: ()=>onCountryClick(n), mouseover: e=>onCountryHover(n,e), mouseout: ()=>hideTip() });
+    }
+  }).addTo(map);
+}
+
+function getN(f) { return f.properties.ADMIN || f.properties.name || f.properties.NAME || ''; }
+
+function styleFor(name) {
+  const c = countries[name];
+  if (!c) return { fillColor:'#181828', fillOpacity:.4, color:'#333', weight:.6 };
+  const isSel = name === selCountry;
+  const isAlly = allies.has(name);
+  return {
+    fillColor: c.empireColor,
+    fillOpacity: isSel ? .9 : (c.owner==='neutral'?.35:.65),
+    color: isSel ? '#f0d080' : isAlly ? '#27ae60' : (c.owner==='player'?'#5de878':'rgba(255,255,255,.2)'),
+    weight: isSel ? 2.5 : isAlly ? 1.5 : .7
+  };
+}
+
+function refreshStyles() {
+  if (!geoLayer) return;
+  geoLayer.eachLayer(layer => {
+    const n = getN(layer.feature);
+    if (countries[n]) layer.setStyle(styleFor(n));
+  });
+}
+
+// ── INTERACTIONS ──────────────────────────────────────────────────────────────
+function onCountryClick(name) {
+  if (buildMode) return;
+  if (selCountry === name) { selCountry=null; document.getElementById('sel-panel').style.display='none'; refreshStyles(); return; }
+  selCountry = name;
+  showSelPanel(name);
+  refreshStyles();
+}
+
+function onCountryHover(name, e) {
+  if (buildMode) return;
+  const c = countries[name]; if (!c) return;
+  const t = document.getElementById('tip');
+  document.getElementById('tip-name').textContent = name;
+  document.getElementById('tip-t').textContent = fmt(c.troops);
+  document.getElementById('tip-e').textContent = fmt(c.economy);
+  document.getElementById('tip-o').textContent = c.owner==='player'?'YOU':c.owner.toUpperCase();
+  const p = e.originalEvent;
+  t.style.left=(p.clientX+14)+'px'; t.style.top=(p.clientY-40)+'px';
+  t.classList.add('vis');
+}
+function hideTip() { document.getElementById('tip').classList.remove('vis'); }
+
+function onMapMouse(e) {
+  if (!buildMode) return;
+  const cur = document.getElementById('bcursor');
+  const p = e.originalEvent;
+  cur.style.left=p.clientX+'px'; cur.style.top=p.clientY+'px';
+  cur.classList.add('vis');
+}
+
+function onMapClick(e) {
+  if (!buildMode) return;
+  const cost = BUILD_COST[buildMode];
+  if (playerGold < cost) { notify(`Need ${cost}💰 gold! Have ${Math.floor(playerGold)}`); return; }
+  placeBuilding(buildMode, e.latlng);
+}
+
+function onMapMove() { redrawSoldiers(); }
+
+// ── SELECTED PANEL ────────────────────────────────────────────────────────────
+function showSelPanel(name) {
+  const c = countries[name]; if (!c) return;
+  const panel = document.getElementById('sel-panel');
+  panel.style.display='block';
+  document.getElementById('sp-name').textContent = name;
+  const ow = document.getElementById('sp-owner');
+  ow.textContent = c.owner==='player'?'● YOUR TERRITORY':c.owner==='neutral'?'● NEUTRAL TERRITORY':`● ENEMY — ${c.empireColor ? 'Nation' : 'AI'}`;
+  ow.style.color = c.owner==='player'?'#27ae60':c.owner==='neutral'?'#888':'#e74c3c';
+  if (allies.has(name)) { ow.textContent='● ALLIED NATION'; ow.style.color='#1abc9c'; }
+  updateSelStats(name);
+  renderSelActions(name, c);
+}
+
+function updateSelStats(name) {
+  const c = countries[name]; if (!c) return;
+  const setBar = (id,val,max) => { document.getElementById(id).style.width=Math.min(100,val/max*100)+'%'; };
+  document.getElementById('sp-pop').textContent = fmt(c.population);
+  document.getElementById('sp-trp').textContent = fmt(c.troops);
+  document.getElementById('sp-eco').textContent = fmt(c.economy);
+  document.getElementById('sp-pow').textContent = fmt(c.milPower);
+  document.getElementById('sp-bld').textContent = c.buildings.length;
+  setBar('sp-trp-bar',c.troops,10000);
+  setBar('sp-eco-bar',c.economy,5000);
+  setBar('sp-pow-bar',c.milPower,400);
+}
+
+function renderSelActions(name, c) {
+  const acts = document.getElementById('sp-actions');
+  acts.innerHTML = '';
+  if (c.owner === 'player') return;
+
+  if (!allies.has(name) && c.owner !== 'neutral') {
+    // Attack button
+    const atk = document.createElement('button');
+    atk.className = 'action-btn attack-btn';
+    const ratio = parseInt(document.getElementById('atk-ratio').value)/100;
+    const playerTroops = getPlayerTroops();
+    const sendCount = Math.floor(playerTroops * ratio);
+    atk.textContent = `⚔ ATTACK (${fmt(sendCount)} troops)`;
+    atk.onclick = () => launchAttack(name);
+    acts.appendChild(atk);
+
+    // Warship attack if player has ports
+    const playerPorts = Object.values(countries).filter(cc=>cc.owner==='player'&&cc.ports>0).length;
+    if (playerPorts > 0) {
+      const ws = document.createElement('button');
+      ws.className = 'action-btn warship-btn';
+      ws.textContent = `🚢 NAVAL ATTACK`;
+      ws.onclick = () => launchNavalAttack(name);
+      acts.appendChild(ws);
+    }
+
+    // Nuke button if player has nukes
+    if (playerNukes > 0) {
+      const nk = document.createElement('button');
+      nk.className = 'action-btn';
+      nk.style.cssText = 'background:linear-gradient(135deg,#3a1000,#e74c3c,#3a1000);color:#fff;width:100%;padding:8px;border:none;border-radius:2px;font-family:Cinzel,serif;font-size:11px;font-weight:600;letter-spacing:2px;cursor:pointer';
+      nk.textContent = `☢ NUCLEAR STRIKE (${playerNukes} left)`;
+      nk.onclick = () => launchNuke(name);
+      acts.appendChild(nk);
+    }
+
+    // Request alliance
+    const ally = document.createElement('button');
+    ally.className = 'action-btn ally-btn';
+    ally.textContent = '🤝 PROPOSE ALLIANCE';
+    ally.onclick = () => proposeAlliance(name);
+    acts.appendChild(ally);
+  } else if (c.owner === 'neutral') {
+    const atk = document.createElement('button');
+    atk.className = 'action-btn attack-btn';
+    atk.textContent = '⚔ ANNEX TERRITORY';
+    atk.onclick = () => launchAttack(name);
+    acts.appendChild(atk);
+  } else if (allies.has(name)) {
+    const d = document.createElement('div');
+    d.className = 'allied-badge'; d.textContent = '✦ ALLIED — PROTECTED';
+    acts.appendChild(d);
+    const br = document.createElement('button');
+    br.className = 'action-btn';
+    br.style.cssText='width:100%;padding:7px;border:1px solid rgba(231,76,60,.3);border-radius:2px;background:rgba(231,76,60,.06);color:#e74c3c;font-family:Cinzel,serif;font-size:10px;cursor:pointer;letter-spacing:1px';
+    br.textContent='💔 BREAK ALLIANCE';
+    br.onclick=()=>breakAlliance(name);
+    acts.appendChild(br);
+  }
+}
+
+// ── COMBAT ────────────────────────────────────────────────────────────────────
+function launchAttack(targetName) {
+  const target = countries[targetName];
+  const ratio = parseInt(document.getElementById('atk-ratio').value)/100;
+  const playerTotalTroops = getPlayerTroops();
+  const sendTroops = Math.floor(playerTotalTroops * ratio);
+
+  if (sendTroops < 10) { notify('Not enough troops to attack!'); return; }
+
+  const playerPower = sendTroops * 0.5 + getPlayerMilPower() * 2;
+  const defMult = 1 - (target.defBonus||0);
+  const targetPower = target.troops * 0.5 + target.milPower * 1.5 * defMult;
+
+  flashBattle();
+  addLog(`⚔ ${fmt(sendTroops)} troops attacking ${targetName}…`, 'atk');
+
+  // Animate soldiers marching
+  animateSoldierMarch(playerName, targetName, sendTroops, () => {
+    resolveCombat(targetName, target, sendTroops, playerPower, targetPower);
+  });
+}
+
+function resolveCombat(targetName, target, sendTroops, playerPower, targetPower) {
+  const roll = 0.6 + Math.random() * 0.8;
+  const wins = playerPower > targetPower * roll;
+
+  // Deduct troops from player
+  distributePlayerLoss(sendTroops * 0.4);
+
+  if (wins) {
+    if (target.nukes > 0) {
+      target.nukes--;
+      launchNukeRetaliation(targetName);
+    }
+
+    // Move border — animate territory capture
+    const prevOwner = target.owner;
+    target.owner = 'player';
+    target.empireColor = PLAYER_COLOR;
+    target.troops = Math.max(50, target.troops * 0.3);
+    target.population += Math.floor(Math.random() * 500 + 200);
+
+    addLog(`✓ ${targetName} CAPTURED! Border expands.`, 'cap');
+    notify(`Victory! ${targetName} is now yours.`);
+    if (prevOwner !== 'neutral') allies.delete(targetName);
+
+    refreshStyles();
+    updateHUD();
+    checkWin();
+  } else {
+    addLog(`✗ Attack on ${targetName} repelled! Losses taken.`, 'atk');
+    notify('Attack failed — build up forces and try again!');
+    target.troops = Math.max(50, target.troops - Math.floor(target.troops * 0.15));
+  }
+
+  if (selCountry === targetName) showSelPanel(targetName);
+}
+
+function launchNavalAttack(targetName) {
+  const target = countries[targetName];
+  const ratio = parseInt(document.getElementById('atk-ratio').value)/100;
+  const sendTroops = Math.floor(getPlayerTroops() * ratio * 0.7); // naval is less efficient
+
+  addLog(`🚢 Naval assault on ${targetName} with ${fmt(sendTroops)} marines!`, 'atk');
+  flashBattle();
+
+  animateSoldierMarch(playerName, targetName, sendTroops, () => {
+    const playerPower = sendTroops * 0.4 + getPlayerMilPower() * 1.5 + 50; // warship bonus
+    const targetPower = target.troops * 0.5 + target.milPower;
+    resolveCombat(targetName, target, sendTroops, playerPower, targetPower);
+  });
+}
+
+function launchNuke(targetName) {
+  if (playerNukes <= 0) { notify('No nuclear weapons available!'); return; }
+  playerNukes--;
+
+  addLog(`☢ NUCLEAR LAUNCH toward ${targetName}!`, 'nuke');
+  notify('⚠ Nuclear missile launched!');
+  animateNuke(playerName, targetName, () => {
+    const target = countries[targetName];
+    // Nuke devastates — kills troops, converts land to green (cleared)
+    target.troops = Math.floor(target.troops * 0.1);
+    target.population = Math.floor(target.population * 0.3);
+    target.owner = 'player';
+    target.empireColor = '#2ecc71'; // glowing green — nuclear wasteland
+    addLog(`☢ ${targetName} obliterated by nuclear strike!`, 'nuke');
+    flashNuke();
+    refreshStyles();
+    updateHUD();
+  });
+}
+
+function launchNukeRetaliation(fromName) {
+  addLog(`☢ ${fromName} retaliates with NUKES!`, 'nuke');
+  setTimeout(() => {
+    animateNuke(fromName, playerName, () => {
+      distributePlayerLoss(getPlayerTroops() * 0.45);
+      flashNuke();
+      addLog('☢ Enemy nuclear strike causes massive casualties!', 'nuke');
+      updateHUD();
+    });
+  }, 1000);
+}
+
+// ── ALLIANCE ──────────────────────────────────────────────────────────────────
+function proposeAlliance(name) {
+  const c = countries[name]; if (!c || c.owner !== 'ai') return;
+  // Chance based on relative strength
+  const playerStr = getPlayerTroops() + getPlayerMilPower() * 5;
+  const theirStr  = c.troops + c.milPower * 5;
+  const chance = theirStr < playerStr ? 0.8 : 0.4;
+  if (Math.random() < chance) {
+    allies.add(name);
+    addLog(`🤝 Alliance formed with ${name}!`, 'ally');
+    notify(`${name} has accepted your alliance proposal!`);
+  } else {
+    addLog(`✗ ${name} rejected alliance proposal.`, 'atk');
+    notify(`${name} refused your alliance.`);
+  }
+  refreshStyles();
+  updateHUD();
+  showSelPanel(name);
+}
+
+function breakAlliance(name) {
+  allies.delete(name);
+  addLog(`💔 Alliance with ${name} broken.`, 'atk');
+  refreshStyles();
+  updateHUD();
+  showSelPanel(name);
+}
+
+// ── BUILDINGS ─────────────────────────────────────────────────────────────────
+function setBuild(type) {
+  if (type==='cancel'){clearBuild();return;}
+  buildMode = type;
+  document.querySelectorAll('.tb-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.tb-btn[data-t="${type}"]`)?.classList.add('active');
+  const cur = document.getElementById('bcursor');
+  cur.textContent = BUILD_ICONS[type] || '📍';
+  cur.classList.add('vis');
+  notify(`Build: ${type} — Cost ${BUILD_COST[type]}💰 — Click on your territory`);
+  map.getContainer().style.cursor = 'none';
+}
+
+function clearBuild() {
+  buildMode = null;
+  document.querySelectorAll('.tb-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('bcursor').classList.remove('vis');
+  map.getContainer().style.cursor = '';
+}
+
+function placeBuilding(type, latlng) {
+  const cost = BUILD_COST[type];
+  if (playerGold < cost) { notify(`Need ${cost}💰 gold!`); return; }
+  playerGold -= cost;
+
+  const icon = L.divIcon({
+    html:`<div class="building-marker" style="font-size:18px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.8));cursor:pointer">${BUILD_ICONS[type]}</div>`,
+    className:'', iconSize:[28,28], iconAnchor:[14,14]
+  });
+
+  const marker = L.marker(latlng, {icon}).addTo(map);
+  const bIdx = buildings.length;
+  buildings.push({ type, latlng, marker });
+  marker.bindPopup(`<b>${BUILD_ICONS[type]} ${type}</b><br>Click map to remove`);
+
+  // Apply effect
+  applyBuildEffect(type);
+
+  addLog(`🔨 Built ${type} [${latlng.lat.toFixed(1)}, ${latlng.lng.toFixed(1)}]`, 'bld');
+  notify(`${BUILD_ICONS[type]} ${type} constructed!`);
+  updateHUD();
+  clearBuild();
+}
+
+function applyBuildEffect(type) {
+  const playerCs = Object.values(countries).filter(c=>c.owner==='player');
+  playerCs.forEach(c => {
+    switch(type) {
+      case 'city':    c.population += rnd(800,1500); c._trBonus=(c._trBonus||0)+0.06; break;
+      case 'factory': c._ecBonus=(c._ecBonus||0)+0.12; break;
+      case 'airport': c.milPower += 20; break;
+      case 'defense': c.defBonus=Math.min(0.7,(c.defBonus||0)+0.2); break;
+      case 'port':    c.ports=(c.ports||0)+1; c._ecBonus=(c._ecBonus||0)+0.05; break;
+      case 'warship': c.milPower += 25; c.hasWarship=true; break;
+      case 'nuke':    playerNukes=Math.min(3,playerNukes+1); break;
+    }
+  });
+}
+
+// ── AI LOGIC ──────────────────────────────────────────────────────────────────
+function aiTick() {
+  const aiList = Object.entries(countries).filter(([,c])=>c.owner==='ai');
+  if (!aiList.length) return;
+
+  const actCount = Math.max(1, Math.floor(aiList.length * diffCfg.aiAggression * 0.3));
+  for (let i=0;i<actCount;i++) {
+    const [name,c] = aiList[Math.floor(Math.random()*aiList.length)];
+    doAI(name,c);
+  }
+}
+
+function doAI(name, c) {
+  // Occasionally build something
+  if (Math.random() < 0.05 * diffCfg.aiGrowthMult) {
+    if (c.economy > 100) {
+      c.economy -= 80;
+      c.milPower += 8;
+      c._ecBonus = (c._ecBonus||0)+0.05;
+    }
+  }
+
+  // Attack
+  if (Math.random() > diffCfg.aiAggression) return;
+
+  const potential = Object.entries(countries).filter(([n,tc]) => {
+    if (n===name) return false;
+    if (tc.owner==='ai' && Math.random()>0.15) return false;
+    if (allies.has(n) && tc.owner==='player') return false; // allies protected
+    return true;
+  });
+  if (!potential.length) return;
+
+  const [tName, target] = potential[Math.floor(Math.random()*potential.length)];
+  const atkPow = c.troops*0.5 + c.milPower*2;
+  const defPow = target.troops*0.5 + target.milPower*1.5*(1-(target.defBonus||0));
+
+  if (atkPow < defPow * diffCfg.aiAttackThresh) return;
+
+  const wins = atkPow > defPow*(0.5+Math.random()*0.8);
+  if (wins) {
+    if (target.owner==='player') {
+      target.owner='ai'; target.empireColor=c.empireColor;
+      addLog(`⚠ ${name} captured your ${tName}!`, 'ai');
+      notify(`ALERT: ${tName} taken by enemy!`);
+      refreshStyles(); updateHUD();
+      checkLose();
+    } else {
+      const prev = target.owner;
+      target.owner='ai'; target.empireColor=c.empireColor;
+      aiNationColors[tName]=c.empireColor;
+      if (Math.random()<0.04) { refreshStyles(); }
+    }
+    c.troops=Math.max(100,c.troops*0.7);
+    target.troops=Math.max(50,target.troops*0.4);
+  } else {
+    c.troops=Math.max(50,c.troops*0.85);
+  }
+}
+
+// ── GROWTH ────────────────────────────────────────────────────────────────────
+function growthTick() {
+  let playerIncome = 0;
+  Object.entries(countries).forEach(([,c]) => {
+    const base = c.owner==='player' ? 1.2 : diffCfg.aiGrowthMult;
+    const ecB = c._ecBonus||0; const trB = c._trBonus||0;
+    c.economy  = Math.min(c.economy  + c.economy*(0.02+ecB)*base, 99999);
+    c.troops   = Math.min(c.troops   + c.troops*(0.015+trB)*base, 99999);
+    c.milPower = Math.min(c.milPower + 0.3*base, 500);
+    c.population = Math.min(c.population + Math.floor(c.population*0.005*base), 999999);
+    if (c.owner==='player') playerIncome += c.economy * 0.003;
+  });
+  playerGold = Math.min(playerGold + playerIncome, 99999);
+  updateHUD();
+  if (selCountry) updateSelStats(selCountry);
+}
+
+// ── SOLDIER ANIMATION ─────────────────────────────────────────────────────────
+function animateSoldierMarch(fromName, toName, troopCount, onArrive) {
+  const fromC = countries[fromName]; const toC = countries[toName];
+  if (!fromC || !toC) { onArrive(); return; }
+
+  // Get approximate center of countries
+  let fromPt = getCountryCenter(fromName) || map.getCenter();
+  let toPt   = getCountryCenter(toName) || {lat:0,lng:0};
+
+  const dots = [];
+  const numDots = Math.min(20, Math.max(3, Math.floor(troopCount/100)));
+  const startPx = map.latLngToContainerPoint([fromPt.lat, fromPt.lng]);
+  const endPx   = map.latLngToContainerPoint([toPt.lat, toPt.lng]);
+
+  const atk = {
+    from: fromName, to: toName,
+    startPx, endPx,
+    progress: 0,
+    numDots,
+    troopCount,
+    color: fromC.owner==='player' ? '#27ae60' : (fromC.empireColor||'#e74c3c'),
+    onArrive,
+    arrived: false
+  };
+  activeAttacks.push(atk);
+}
+
+function getCountryCenter(name) {
+  const c = countries[name];
+  if (!c || !c.layer) return null;
+  try {
+    const b = c.layer.getBounds();
+    return b.getCenter();
+  } catch(e) { return null; }
+}
+
+function redrawSoldiers() {
+  // Update pixel positions when map moves
+  activeAttacks.forEach(atk => {
+    const fc = getCountryCenter(atk.from) || map.getCenter();
+    const tc = getCountryCenter(atk.to) || map.getCenter();
+    atk.startPx = map.latLngToContainerPoint([fc.lat,fc.lng]);
+    atk.endPx   = map.latLngToContainerPoint([tc.lat,tc.lng]);
+  });
+}
+
+function setupAnimLoop() {
+  const actx = document.getElementById('anim-canvas').getContext('2d');
+  const nctx = document.getElementById('nuke-canvas').getContext('2d');
+
+  function loop() {
+    actx.clearRect(0,0,actx.canvas.width,actx.canvas.height);
+    nctx.clearRect(0,0,nctx.canvas.width,nctx.canvas.height);
+
+    // Draw active attacks
+    const toRemove = [];
+    activeAttacks.forEach((atk,i) => {
+      atk.progress += 0.008 * gameSpeed;
+      if (atk.progress >= 1 && !atk.arrived) {
+        atk.arrived = true;
+        toRemove.push(i);
+        setTimeout(() => atk.onArrive(), 0);
+        return;
+      }
+
+      const dx = atk.endPx.x - atk.startPx.x;
+      const dy = atk.endPx.y - atk.startPx.y;
+      const dist = Math.sqrt(dx*dx+dy*dy);
+
+      for (let d=0;d<atk.numDots;d++) {
+        const offset = (atk.progress + d/atk.numDots*0.3) % 1;
+        const x = atk.startPx.x + dx*offset;
+        const y = atk.startPx.y + dy*offset;
+        // Draw dot with glow
+        actx.shadowColor = atk.color;
+        actx.shadowBlur = 6;
+        actx.fillStyle = atk.color;
+        actx.beginPath();
+        actx.arc(x,y,3.5,0,Math.PI*2);
+        actx.fill();
+        actx.shadowBlur = 0;
+      }
+
+      // Draw arrow line
+      actx.strokeStyle = atk.color+'99';
+      actx.lineWidth = 1.5;
+      actx.setLineDash([6,4]);
+      actx.beginPath();
+      actx.moveTo(atk.startPx.x, atk.startPx.y);
+      actx.lineTo(atk.endPx.x, atk.endPx.y);
+      actx.stroke();
+      actx.setLineDash([]);
+
+      // Troop count label
+      actx.font = 'bold 10px "Share Tech Mono"';
+      actx.fillStyle = '#fff';
+      actx.shadowColor='#000'; actx.shadowBlur=4;
+      const mx = (atk.startPx.x+atk.endPx.x)/2;
+      const my = (atk.startPx.y+atk.endPx.y)/2;
+      actx.fillText(fmt(atk.troopCount)+'✦', mx-16, my-6);
+      actx.shadowBlur=0;
+    });
+
+    // Draw nuke animations
+    nukeAnimations.forEach((nk,i) => {
+      nk.progress += 0.005 * gameSpeed;
+      if (nk.progress >= 1) {
+        nukeAnimations.splice(i,1);
+        nk.onLand();
+        return;
+      }
+
+      // Parabolic arc
+      const t = nk.progress;
+      const arc = Math.sin(t*Math.PI)*0.6; // upward arc
+      const dx = nk.end.x - nk.start.x;
+      const dy = nk.end.y - nk.start.y;
+      const cx = nk.start.x + dx*t;
+      const cy = nk.start.y + dy*t - arc*Math.min(300,Math.sqrt(dx*dx+dy*dy)*0.6);
+
+      // Draw trail
+      nctx.strokeStyle = '#ff660099';
+      nctx.lineWidth = 2;
+      nctx.setLineDash([4,3]);
+      nctx.beginPath();
+      for (let tt=0;tt<=t;tt+=0.05) {
+        const ax=nk.start.x+dx*tt;
+        const ay=nk.start.y+dy*tt-Math.sin(tt*Math.PI)*0.6*Math.min(300,Math.sqrt(dx*dx+dy*dy)*0.6);
+        if(tt===0) nctx.moveTo(ax,ay); else nctx.lineTo(ax,ay);
+      }
+      nctx.stroke();
+      nctx.setLineDash([]);
+
+      // Draw nuke sprite
+      nctx.font = '20px serif';
+      nctx.save();
+      nctx.translate(cx,cy);
+      nctx.rotate(Math.atan2(dy*(1-2*Math.abs(t-.5)*0.6),dx));
+      nctx.fillText('\u2622',-10,6);
+      nctx.restore();
+
+      // Impact circle growing
+      if (t > 0.85) {
+        const r = (t-0.85)/0.15 * 40;
+        nctx.strokeStyle = `rgba(255,100,0,${1-(t-0.85)/0.15})`;
+        nctx.lineWidth = 3;
+        nctx.beginPath();
+        nctx.arc(nk.end.x,nk.end.y,r,0,Math.PI*2);
+        nctx.stroke();
+      }
+    });
+
+    toRemove.reverse().forEach(i => activeAttacks.splice(i,1));
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+function animateNuke(fromName, toName, onLand) {
+  const fc = getCountryCenter(fromName) || map.getCenter();
+  const tc = getCountryCenter(toName) || {lat:0,lng:0};
+  const startPx = map.latLngToContainerPoint([fc.lat,fc.lng]);
+  const endPx   = map.latLngToContainerPoint([tc.lat,tc.lng]);
+  nukeAnimations.push({ start:startPx, end:endPx, progress:0, onLand });
+}
+
+// ── HUD + HELPERS ─────────────────────────────────────────────────────────────
+function updateHUD() {
+  const pc = Object.values(countries).filter(c=>c.owner==='player');
+  document.getElementById('h-terr').textContent   = pc.length;
+  document.getElementById('h-pop').textContent    = fmt(pc.reduce((s,c)=>s+c.population,0));
+  document.getElementById('h-troops').textContent = fmt(pc.reduce((s,c)=>s+c.troops,0));
+  document.getElementById('h-gold').textContent   = fmt(playerGold);
+  document.getElementById('h-econ').textContent   = fmt(pc.reduce((s,c)=>s+c.economy,0));
+  document.getElementById('h-power').textContent  = fmt(pc.reduce((s,c)=>s+c.milPower,0));
+  document.getElementById('h-allies').textContent = allies.size;
+}
+
+function getPlayerTroops() { return Object.values(countries).filter(c=>c.owner==='player').reduce((s,c)=>s+c.troops,0); }
+function getPlayerMilPower() { return Object.values(countries).filter(c=>c.owner==='player').reduce((s,c)=>s+c.milPower,0); }
+function distributePlayerLoss(loss) {
+  const pc = Object.values(countries).filter(c=>c.owner==='player');
+  if (!pc.length) return;
+  const each = loss/pc.length;
+  pc.forEach(c=>c.troops=Math.max(10,c.troops-each));
+}
+function fmt(n) { if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return Math.floor(n).toString(); }
+function rnd(a,b) { return Math.floor(Math.random()*(b-a)+a); }
+function shuffle(arr) { for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];} return arr; }
+
+function flashBattle() {
+  const el=document.getElementById('flash'); el.classList.add('on');
+  setTimeout(()=>el.classList.remove('on'),180);
+}
+function flashNuke() {
+  const el=document.getElementById('nuke-flash'); el.classList.add('on');
+  setTimeout(()=>el.classList.remove('on'),400);
+}
+
+let notifT;
+function notify(msg) {
+  const el=document.getElementById('notif'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(notifT); notifT=setTimeout(()=>el.classList.remove('show'),3200);
+}
+
+function addLog(msg,type='') {
+  const log=document.getElementById('log');
+  const e=document.createElement('div'); e.className=`le ${type}`; e.textContent=msg;
+  log.insertBefore(e,log.firstChild);
+  logItems.push(e); if(logItems.length>7){logItems.shift().remove();}
+}
+
+// ── WIN/LOSE ──────────────────────────────────────────────────────────────────
+function checkWin() {
+  const pc=Object.values(countries).filter(c=>c.owner==='player').length;
+  const total=Object.keys(countries).length;
+  if(pc>=total*0.75) endGame(true);
+}
+function checkLose() {
+  const pc=Object.values(countries).filter(c=>c.owner==='player').length;
+  if(pc===0) endGame(false);
+}
+function endGame(win) {
+  clearInterval(window._growT); clearInterval(window._aiT);
+  document.getElementById('end-overlay').style.display='flex';
+  document.getElementById('end-h').textContent = win?'WORLD DOMINATION':'DEFEATED';
+  document.getElementById('end-h').className = win?'win':'lose';
+  document.getElementById('end-p').textContent = win
+    ? `${playerName} has conquered 75% of Earth. Your empire spans continents — history will remember this reign forever.`
+    : `${playerName} has fallen. Every territory lost to enemy forces. The campaign ends in defeat — but legends are forged in failure.`;
+}
+
+// ── SPEED ────────────────────────────────────────────────────────────────────
+function setSpeed(s) {
+  gameSpeed=s;
+  ['s0','s1','s2','s3'].forEach(id=>document.getElementById(id)?.classList.remove('act'));
+  document.getElementById(`s${s}`)?.classList.add('act');
+  clearInterval(window._growT); clearInterval(window._aiT);
+  if(s===0) return;
+  window._growT = setInterval(growthTick, 2500/s);
+  window._aiT   = setInterval(aiTick,    3500/s);
+}
+
+// ── FALLBACK COUNTRY LIST ─────────────────────────────────────────────────────
+function getAllCountryNames() {
+  return ['Afghanistan','Albania','Algeria','Angola','Argentina','Armenia','Australia','Austria','Azerbaijan','Bangladesh','Belarus','Belgium','Bolivia','Bosnia and Herzegovina','Brazil','Bulgaria','Burkina Faso','Cambodia','Cameroon','Canada','Chile','China','Colombia','Congo','Croatia','Cuba','Czech Republic','Democratic Republic of the Congo','Denmark','Dominican Republic','Ecuador','Egypt','El Salvador','Estonia','Ethiopia','Finland','France','Georgia','Germany','Ghana','Greece','Guatemala','Haiti','Honduras','Hungary','India','Indonesia','Iran','Iraq','Ireland','Israel','Italy','Japan','Jordan','Kazakhstan','Kenya','Kuwait','Kyrgyzstan','Laos','Latvia','Lebanon','Libya','Lithuania','Malaysia','Mali','Mexico','Moldova','Mongolia','Morocco','Mozambique','Myanmar','Nepal','Netherlands','New Zealand','Nicaragua','Nigeria','North Korea','Norway','Oman','Pakistan','Panama','Paraguay','Peru','Philippines','Poland','Portugal','Qatar','Romania','Russia','Rwanda','Saudi Arabia','Senegal','Serbia','Slovakia','Somalia','South Africa','South Korea','Spain','Sri Lanka','Sudan','Sweden','Switzerland','Syria','Taiwan','Tajikistan','Tanzania','Thailand','Tunisia','Turkey','Turkmenistan','UAE','Uganda','Ukraine','United Kingdom','United States','Uruguay','Uzbekistan','Venezuela','Vietnam','Yemen','Zambia','Zimbabwe'];
+}
+
+// ── BOOTSTRAP ─────────────────────────────────────────────────────────────────
+buildMapGrid();
+initMap();
+loadGeo();
+</script>
+</body>
+</html>
